@@ -1112,7 +1112,13 @@ func NewDaemon(ctx context.Context, config *config.Config, pluginStore *plugin.S
 		LiveRestoreEnabled: cfgStore.LiveRestoreEnabled,
 		LogPluginEvent:     d.LogPluginEvent, // todo: make private
 		AuthzMiddleware:    authzMiddleware,
-		RawSysInfo:         d.RawSysInfo,
+		// Not d.RawSysInfo: that's cached on first call via sync.Once, and this
+		// runs (to enable already-enabled plugins) before restore() has set up
+		// networking, which would permanently poison the daemon-wide cache with
+		// pre-networking info (e.g. a stale "IPv4 forwarding disabled" reading).
+		RawSysInfo: func() (*sysinfo.SysInfo, error) {
+			return getSysInfo(&cfgStore.Config), nil
+		},
 	})
 	if err != nil {
 		return nil, errors.Wrap(err, "couldn't create plugin manager")
